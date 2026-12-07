@@ -68,23 +68,6 @@ export const content = {
         "Design & Project Management",
         "Architecture, planning and end-to-end oversight from the first drawing through handover."
       ]
-    ],
-    "partners": [
-      "Partners",
-      "Materials and contracting partners",
-      "Presented by"
-    ],
-    "partnerCopy": [
-      [
-        "Materials partner",
-        "Engineer Khalil Berkashi",
-        "DCP develops, manufactures and markets construction materials. The British company brings more than 95 years of accumulated expertise and distributes to more than 30 countries."
-      ],
-      [
-        "Contracting partner",
-        "Engineer Hussein Lhek",
-        "Founded in Lebanon in 2024, HEK.HOUSE works across home construction, renovation, infrastructure and roads. It also trades construction materials and solar panels."
-      ]
     ]
   },
   "ar": {
@@ -147,23 +130,6 @@ export const content = {
         "التصميم وإدارة المشاريع",
         "التصميم المعماري والتخطيط والإشراف الكامل، من الرسم الأول حتى التسليم."
       ]
-    ],
-    "partners": [
-      "الشركاء",
-      "شركاء المواد والمقاولات",
-      "بتقديم"
-    ],
-    "partnerCopy": [
-      [
-        "شريك المواد",
-        "المهندس خليل بركاشي",
-        "تطوّر شركة DCP البريطانية مواد البناء وتصنّعها وتسوّقها. لديها أكثر من 95 عاماً من الخبرات المتراكمة وشبكة توزيع في أكثر من 30 دولة."
-      ],
-      [
-        "شريك المقاولات",
-        "المهندس حسين لحك",
-        "تأسست HEK.HOUSE في لبنان عام 2024. تعمل في بناء المنازل والترميم والبنية التحتية والطرق، وتتاجر بمواد البناء والألواح الشمسية."
-      ]
     ]
   },
   "fr": {
@@ -225,23 +191,6 @@ export const content = {
       [
         "Conception et gestion de projet",
         "Architecture, planification et supervision complète — du premier croquis jusqu'à la remise des clés."
-      ]
-    ],
-    "partners": [
-      "Partenaires",
-      "Nos partenaires en matériaux et construction",
-      "Présenté par"
-    ],
-    "partnerCopy": [
-      [
-        "Partenaire matériaux",
-        "Ingénieur Khalil Berkashi",
-        "DCP développe, fabrique et commercialise des matériaux de construction. L’entreprise britannique cumule plus de 95 ans d’expérience et distribue dans plus de 30 pays."
-      ],
-      [
-        "Partenaire entrepreneur",
-        "Ingénieur Hussein Lhek",
-        "Fondée au Liban en 2024, HEK.HOUSE construit et rénove des maisons et réalise des projets d’infrastructure et de voirie. Elle commercialise aussi des matériaux de construction et des panneaux solaires."
       ]
     ]
   }

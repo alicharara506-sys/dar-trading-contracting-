@@ -1,7 +1,7 @@
 // Projects gallery (WebGL). Photo cards of the work DAR does float on the page:
 //  - intro: a slow swirl of small cards on black, then "Enter"
 //  - By visuals: an endless grid you drag in any direction; cards bend with the speed
-//  - About us: the cards turn on a 3D ring around the DAR mark while DAR's profile scrolls beside it
+//  - About us: the cards step aside and DAR's company profile opens as a book (src/book.js)
 //  - By stage: rows of cards between big stage numbers, sliding in opposite directions
 //  - every change of view passes through the swirl
 //  - a card opens into a detail page (stages checked before they are paid)
@@ -12,6 +12,7 @@ import {
   ShaderMaterial, Vector2, WebGLRenderer,
 } from 'three';
 import { copy, kinds, projects as projectList, promises } from './data.js';
+import { mountBook } from './book.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -178,9 +179,7 @@ export function mountProjects(root) {
   // Input moves the target (tx, ty, t); the drawn value glides to it at a steady rate each frame,
   // the way smooth-scroll libraries do. Speed (vx, vy, v) is measured from the drawn value.
   const grid = { x: 0, y: 0, tx: 0, ty: 0, vx: 0, vy: 0 };
-  const list = { s: 0, t: 0, v: 0, target: null };
   const rows = { x: 0, tx: 0, v: 0 };
-  let lastInput = 0;
   const GLIDE = .085; // share of the remaining distance covered per 60 fps frame
   let time = 0, last = performance.now();
   let entered = false;
@@ -280,6 +279,7 @@ export function mountProjects(root) {
     }
     seqL = Math.max(x, vw + cardW * 2);
     if (detail) placeSpacer();
+    book.layout(vw, vh);
   }
 
   /** target for an item in the current view; returns {x,y,z,rz,s,a} */
@@ -316,22 +316,7 @@ export function mountProjects(root) {
       t.s = cardW * (1 + it.hover * .04);
       return t;
     }
-    if (v === 'about') {
-      // a ring of cards around the DAR mark; it turns half a circle (0° → 180°) across the profile
-      if (it.copy !== 0) { cloud(); t.s = cardW * .25; t.a = 0; return t; }
-      const n = projects.length;
-      const ang = (it.p / n) * Math.PI * 2 + (list.s / Math.max(1, slideCount - 1)) * Math.PI + (calm ? 0 : time * .035);
-      const { R, cx, cy } = ring();
-      const front = (Math.cos(ang) + 1) / 2;
-      t.x = cx + Math.sin(ang) * R * 1.25;
-      t.y = cy - Math.cos(ang) * R * .42;
-      t.z = (Math.cos(ang) - 1) * R * 1.3;
-      t.ry = Math.sin(ang) * .85;
-      t.rz = 0;
-      t.s = cardW * (phone ? .42 : vh < 500 ? .38 : .5) * (1 + it.hover * .05);
-      t.a = calm ? .2 + front * .8 : .12 + front * .88;
-      return t;
-    }
+    if (v === 'about') { cloud(); t.s = cardW * .25; t.a = 0; return t; } // the book takes the stage
     if (v === 'size') {
       const R = phone ? 3 : 2;
       if (it.copy >= R) { cloud(); t.s = cardW * .25; t.a = 0; return t; }
@@ -339,11 +324,6 @@ export function mountProjects(root) {
       return sizePos(t, k, it.copy, cardW * (phone ? .58 : .78) * (1 + it.hover * .05));
     }
     return t;
-  }
-  /** The About us ring: radius and centre (scene units = px at depth 0). */
-  function ring() {
-    const R = phone ? Math.min(vw * .38, vh * .2) : Math.min(vw * .19, vh * .33);
-    return { R, cx: (phone ? 0 : vw * .2) * (rtl ? -1 : 1), cy: phone ? vh / 2 - vh * .27 : -vh * .02 };
   }
   function sizePos(t, k, r, s) {
     const R = phone ? 3 : 2;
@@ -416,36 +396,11 @@ export function mountProjects(root) {
     if (it.texReady) m.material.uniforms.uReady.value = Math.min(1, m.material.uniforms.uReady.value + dt * 2);
   }
 
-  // ---------- About us panel ----------
+  // ---------- About us: the company profile as a book ----------
   const about = $('.pj-about');
-  const slides = /** @type {HTMLElement[]} */ ([...about.querySelectorAll('.pj-about__s')]);
-  const slideCount = slides.length;
-  const aboutNum = /** @type {HTMLElement} */ (about.querySelector('.pj-about__n span'));
-  const aboutMark = /** @type {HTMLElement} */ (about.querySelector('.pj-about__mark'));
-  const aboutBar = /** @type {SVGElement} */ (about.querySelector('.pj-mark__bar'));
+  const book = mountBook(about, { rtl, calm });
   about.hidden = true;
-  function placeAbout() {
-    if (view !== 'about') return;
-    slides.forEach((el, i) => {
-      const d = i - list.s, ad = Math.abs(d);
-      el.style.opacity = String(clamp(1 - ad * 1.6));
-      el.style.transform = `translate3d(0, ${(d * (phone ? 40 : 70)).toFixed(1)}px, 0)`;
-      el.style.visibility = ad < .9 ? 'visible' : 'hidden';
-      el.setAttribute('aria-hidden', String(ad > .5));
-    });
-    // the mark sits at the ring's centre as seen through the camera (the ring's middle depth)
-    const { R, cx, cy } = ring();
-    const f = camera.position.z / (camera.position.z + R * 1.3);
-    aboutMark.style.left = (vw / 2 + cx * f).toFixed(1) + 'px';
-    aboutMark.style.top = (vh / 2 - cy * f).toFixed(1) + 'px';
-    aboutNum.textContent = String(clamp(Math.round(list.s), 0, slideCount - 1) + 1).padStart(2, '0');
-    // the mark's line turns 0° → 180° from the first slide to the last
-    aboutBar.setAttribute('transform', `rotate(${((list.s / Math.max(1, slideCount - 1)) * 180 * (rtl ? -1 : 1)).toFixed(1)} 32 32)`);
-  }
-  function showAbout(on) {
-    about.hidden = !on;
-    if (on) requestAnimationFrame(placeAbout);
-  }
+  function showAbout(on) { about.hidden = !on; }
 
   // ---------- input ----------
   const drag = { on: false, id: -1, x: 0, y: 0, moved: 0, t: 0 };
@@ -467,8 +422,7 @@ export function mountProjects(root) {
     drag.sx = 0; drag.sy = 0;
     try { canvas.setPointerCapture(e.pointerId); } catch { /* optional */ }
     // catch the glide where it is, like putting a finger on a moving sheet
-    grid.tx = grid.x; grid.ty = grid.y; rows.tx = rows.x; list.t = list.s;
-    list.target = null;
+    grid.tx = grid.x; grid.ty = grid.y; rows.tx = rows.x;
   });
   canvas.addEventListener('pointermove', e => {
     if (drag.on && e.pointerId === drag.id) {
@@ -501,19 +455,20 @@ export function mountProjects(root) {
   canvas.addEventListener('pointerleave', () => setHover(null));
   addEventListener('wheel', e => {
     if (!browsing()) return;
+    // a book page taller than the screen scrolls first, then the wheel turns the page
+    const pg = view === 'about' && e.target instanceof Element && e.target.closest('.pj-bp__in');
+    if (pg && (e.deltaY > 0 ? pg.scrollTop + pg.clientHeight < pg.scrollHeight - 1 : pg.scrollTop > 0)) return;
     e.preventDefault();
     const k = e.deltaMode === 1 ? 32 : 1;
     move(-e.deltaX * k * .9, -e.deltaY * k * .9, false);
   }, { passive: false });
-  function move(dx, dy, finger) {
-    lastInput = performance.now();
-    list.target = null;
+  function move(dx, dy) {
     if (view === 'visuals') {
       grid.tx += dx; grid.ty -= dy;
     } else if (view === 'about') {
-      const sideways = phone && finger && Math.abs(dx) > Math.abs(dy);
-      const unit = sideways ? vw * .5 * (rtl ? -1 : 1) : (phone ? 90 : 160);
-      list.t = clamp(list.t - (sideways ? dx : dy) / unit, -.3, slideCount - .7);
+      // a swipe against the reading direction turns forward; a scroll down does too
+      const sideways = Math.abs(dx) > Math.abs(dy);
+      book.nudge(sideways ? -dx * (rtl ? -1 : 1) : -dy);
     } else if (view === 'size') {
       rows.tx += Math.abs(dx) > Math.abs(dy) ? dx * (rtl ? -1 : 1) : dy;
     }
@@ -531,13 +486,13 @@ export function mountProjects(root) {
     if (e.key === 'Escape') { if (endOpen) closeEnd(); else if (view === 'detail') closeDetail(); return; }
     if (!browsing() || (e.target instanceof HTMLElement && e.target.closest('input, textarea'))) return;
     const k = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key];
+    if (view === 'about') { if (book.key(e)) e.preventDefault(); return; }
     if (k) { e.preventDefault(); move(k[0], k[1], false); }
   });
 
   // ---------- views buttons ----------
   root.querySelectorAll('.pj-views button').forEach(b => b.addEventListener('click', () => {
     const v = /** @type {HTMLElement} */ (b).dataset.view;
-    if (v === 'about') list.s = list.t = clamp(Math.round(list.s), 0, slideCount - 1);
     setView(v);
     showAbout(v === 'about');
   }));
@@ -673,17 +628,12 @@ export function mountProjects(root) {
     if (!document.hidden) {
       // glide: the drawn scroll covers a steady share of the distance to its target each frame
       const g = 1 - Math.pow(1 - GLIDE, dt * 60), per = 1 / Math.max(dt * 60, .001);
-      const px = grid.x, py = grid.y, pr = rows.x, ps = list.s;
+      const px = grid.x, py = grid.y, pr = rows.x;
       grid.x = mix(grid.x, grid.tx, g); grid.y = mix(grid.y, grid.ty, g);
       rows.x = mix(rows.x, rows.tx, g);
-      if (list.target != null) list.t = list.target; // a name or card was chosen
-      else if (!drag.on && performance.now() - lastInput > 160) list.t = clamp(Math.round(list.t), 0, slideCount - 1); // rest on a slide
-      list.s = mix(list.s, list.t, g);
-      if (list.target != null && Math.abs(list.s - list.target) < .002) list.target = null;
       // speed per 60 fps frame, smoothed, for the bend and tilt
       grid.vx = mix(grid.vx, (grid.x - px) * per, .25); grid.vy = mix(grid.vy, (grid.y - py) * per, .25);
-      rows.v = mix(rows.v, (rows.x - pr) * per, .25); list.v = mix(list.v, (list.s - ps) * per, .25);
-      placeAbout();
+      rows.v = mix(rows.v, (rows.x - pr) * per, .25);
       // background: black intro, then DAR beige
       bg.lerp(entered ? BEIGE : BLACK, 1 - Math.pow(1 - .06, dt * 60));
       // speed bends the cards

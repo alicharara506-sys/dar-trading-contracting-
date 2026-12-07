@@ -73,20 +73,21 @@ src/
   gallery.js             the WebGL gallery (views, drag, dial, project pages, closing screen)
   page.js                server-rendered HTML for the page, the footer and the JSON-LD
   data.js                the 22 projects, the stages and all page copy (EN / FR / AR)
-  content.js             company details and the "About us" copy
+  content.js             company details (also used for llms.txt)
+  book.js                About us: the company profile as a page-turning book (EN / FR / AR)
   icons.js               stage icons (from the DAR Visual Identity) and contact icons
   base.css               fonts, brand tokens, reset
   projects.css           everything visible on the page
 public/
   projects/              card images: 1024×1280 WebP plus a 640×800 "-sm" copy
-  brand/                 DAR logos and partner logos (DCP, HEK.HOUSE)
+  brand/                 DAR logos
 tests/page.test.mjs      checks every project, every language and the links
 ```
 
 ## Editing content
 
 - **Add a project**: add an entry to `projects` in `src/data.js` (slug, kind, EN/FR/AR name, line and alt text). Put `work-<slug>.webp` (1024×1280) and `work-<slug>-sm.webp` (640×800) in `public/projects/`, then update the count in `tests/page.test.mjs`.
-- **Change text**: all copy is in `src/data.js` (`copy`, `stages`) and `src/content.js`.
+- **Change text**: all copy is in `src/data.js` (`copy`, `stages`) and `src/content.js`. The About us book is in `src/book.js`.
 - **Phone, email, WhatsApp**: `company` in `src/content.js`. The WhatsApp number also appears in `src/page.js` and `src/gallery.js` (`wa.me/...`).
 
 ## Brand rules

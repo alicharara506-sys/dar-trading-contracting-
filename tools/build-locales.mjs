@@ -34,7 +34,6 @@ await writeFile(new URL('llms.txt', dist), [
   `Principle: ${c.endBody}`, '',
   '## About', `${content.en.story[1]} ${content.en.story[2]}`, '',
   '## Services', ...content.en.trades.map(t => `- ${t[0]}`), '',
-  '## Partners', ...content.en.partnerCopy.map((pc, i) => `- ${i ? 'HEK.HOUSE' : 'DCP'}: ${pc[2]}`), '',
   '## How a project is built and paid', ...stages.en.map(([h, p], i) => `${i + 1}. ${h}: ${p} ${c.check}, ${c.pay}.`), '',
   '## The work shown', ...projects.map(p => `- ${p.name.en}: ${p.line.en}`), '',
   `Note: ${c.conceptNote}`, '',
