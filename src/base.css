@@ -1,0 +1,50 @@
+/* Base styles for the DAR projects gallery: fonts, brand tokens and a small reset.
+   Brand palette: #D94F1E orange, #111 black, #fff, #2B2B2B charcoal, #F2EFE9 off-white. No gradients. */
+@font-face {
+  font-family: "Inter Variable"; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Cairo Variable"; font-style: normal; font-display: swap; font-weight: 200 1000;
+  src: url("@fontsource-variable/cairo/files/cairo-arabic-wght-normal.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: "Cairo Variable"; font-style: normal; font-display: swap; font-weight: 200 1000;
+  src: url("@fontsource-variable/cairo/files/cairo-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+2000-206F;
+}
+:root {
+  --ink: #111; --paper: #f2efe9; --white: #fff; --orange: #d94f1e;
+  --font: "Inter Variable", Inter, Arial, sans-serif;
+  /* Arial Black is not installed on Android, where Inter at weight 900 stands in for it. */
+  --display: "Arial Black", "Inter Variable", Arial, sans-serif;
+  color-scheme: light;
+}
+html[lang="ar"] { --display: "Cairo Variable", "Arial Black", Arial, sans-serif; }
+
+*, ::before, ::after { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font); }
+button, input, textarea, select { font: inherit; }
+button { color: inherit; cursor: pointer; }
+a { color: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+img { max-inline-size: 100%; display: block; }
+svg { flex: 0 0 auto; }
+[hidden] { display: none !important; }
+h1, h2, h3, p, figure, ul { margin: 0; }
+h1, h2, h3 { letter-spacing: -.045em; font-weight: 520; }
+h2 { font-size: clamp(2rem, 4vw, 4rem); line-height: 1.08; }
+p { line-height: 1.65; }
+main :is(h1, h2) { font-family: var(--display); font-weight: 900; letter-spacing: -.045em; line-height: .98; text-wrap: balance; }
+html[dir="rtl"] main :is(h1, h2) { letter-spacing: 0; line-height: 1.28; font-weight: 800; }
+main h3 { font-weight: 700; letter-spacing: -.02em; }
+html[dir="rtl"] main h3 { letter-spacing: 0; }
+.skip { position: fixed; inset: 8px auto auto 8px; z-index: 30; padding: 14px 18px; background: var(--white); transform: translateY(-150%); }
+.skip:focus { transform: none; }
+/* a faint film grain over everything */
+body::before { content: ''; position: fixed; inset: 0; z-index: 50; pointer-events: none; opacity: .05; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

@@ -1,0 +1,12 @@
+// Cloudflare Workers (static assets). The site is plain static files: no server code, no database.
+// Deploy: npm run build, then npx wrangler deploy (or connect the repo in the Cloudflare dashboard).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dar-trading-contracting",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}
