@@ -1,10 +1,9 @@
 // Server-rendered HTML for /projects/: the full project list as real text (for search engines,
 // AI answer engines, screen readers and visitors without WebGL), plus the empty shells the
 // WebGL gallery fills in the browser.
-import { company, locales } from './content.js';
+import { company, content, locales } from './content.js';
 import { copy, kinds, projects, projectsPath, promises, stages } from './data.js';
 import { contactIcons, stageIcons, svgIcon } from './icons.js';
-import { renderBook } from './book.js';
 
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // The DAR mark, to the proportions of the Visual Identity ("Logo Symbol Only"): a thin ring left of a tall
@@ -78,11 +77,34 @@ export function renderProjectsHead(locale, siteOrigin = '') {
     <script type="application/ld+json">${JSON.stringify(list).replace(/</g, '\\u003c')}</script>`;
 }
 
-/** About us: DAR's company profile as a book (src/book.js). Without WebGL the pages simply stack. */
+/** About us, from DAR's company profile: slides the gallery turns through, and plain text without WebGL. */
+function aboutSlides(locale) {
+  const c = copy[locale], t = content[locale];
+  const [storyK, storyT, storySub, storyBody] = t.story;
+  return [
+    { k: storyK, h: storyT, p: storySub },
+    { k: storyK, h: promises[0].title[locale], p: storyBody },
+    { k: t.purpose[0][0], h: t.purpose[0][1], p: t.purpose[0][2] },
+    { k: t.purpose[1][0], h: t.purpose[1][1], p: t.purpose[1][2] },
+    { k: c.valuesTitle, h: t.values.join(' · '), big: true },
+    { k: t.why[0], h: t.why[1], list: t.why[2] },
+    { k: c.servicesTitle, h: t.services[1] + ' ' + t.services[2], list: t.trades.map(tr => tr[0]) },
+  ];
+}
 function renderAbout(locale) {
+  const c = copy[locale];
+  const slides = aboutSlides(locale);
   return `<section class="pj-about" aria-labelledby="pj-about-title">
-      <h2 class="pj-sr" id="pj-about-title">${esc(copy[locale].views.about)}</h2>
-      ${renderBook(locale)}
+      <h2 class="pj-sr" id="pj-about-title">${esc(c.views.about)}</h2>
+      <div class="pj-about__mark" aria-hidden="true">${mark}</div>
+      <ol class="pj-about__slides">${slides.map((sl, i) => `
+        <li class="pj-about__s${sl.big ? ' pj-about__s--big' : ''}" data-i="${i}">
+          <p class="pj-about__k"><span dir="ltr">${String(i + 1).padStart(2, '0')}</span> ${esc(sl.k)}</p>
+          <h3>${esc(sl.h)}</h3>
+          ${sl.p ? `<p>${esc(sl.p)}</p>` : ''}${sl.list ? `<ul>${sl.list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        </li>`).join('')}
+      </ol>
+      <p class="pj-about__n" aria-hidden="true"><span>01</span> / ${String(slides.length).padStart(2, '0')}</p>
     </section>`;
 }
 
