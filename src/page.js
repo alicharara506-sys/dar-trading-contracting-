@@ -144,7 +144,7 @@ export function renderProjectsPage(locale) {
         <li class="pj-item" id="${p.slug}" data-index="${i}">
           <figure class="pj-item__art"><img class="pj-item__photo" src="${p.image.sm}" srcset="${p.image.sm} 640w, ${p.image.src} 1024w" sizes="(max-width: 760px) 92vw, 300px" width="1024" height="1280" alt="${esc(p.alt[locale])}" loading="lazy" decoding="async"></figure>
           <div class="pj-item__text">
-            <p class="pj-item__meta"><span>${esc(c.visual)}</span> · ${esc(c.kind1[p.kind])}</p>
+            <p class="pj-item__meta">${esc(c.kind1[p.kind])}</p>
             <h3>${esc(p.name[locale])}</h3>
             <p>${esc(p.line[locale])}</p>
           </div>
@@ -175,7 +175,6 @@ export function renderProjectsPage(locale) {
     <div class="pj-hud" hidden>
       <button type="button" class="pj-dial"><span class="pj-sr">${esc(c.dial)} </span>${mark}<span class="pj-dial__deg" dir="ltr">0°</span></button>
     </div>
-    <p class="pj-tip" aria-hidden="true" hidden></p>
 
     <article class="pj-detail" aria-live="polite" hidden>
       <button type="button" class="pj-close">${esc(c.close)}</button>

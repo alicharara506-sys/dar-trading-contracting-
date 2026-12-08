@@ -105,8 +105,6 @@ html[dir="rtl"] .pj-hint__k { font-family: inherit; letter-spacing: 0; font-size
 .pj-dial { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 8px; border: 0; background: var(--pj-ink); color: #fff; cursor: pointer; }
 .pj-dial .pj-mark { width: 44px; height: 44px; }
 .pj-dial__deg { font-family: "Courier New", monospace; font-weight: 700; font-size: .9rem; min-width: 3.2ch; text-align: end; }
-.pj-tip { position: fixed; z-index: 15; left: 0; top: 0; margin: 0; pointer-events: none; background: var(--pj-ink); color: #fff; font-size: .74rem; font-weight: 600; padding: 6px 9px; white-space: nowrap; }
-.pj-tip[hidden] { display: none; }
 
 /* ---------- detail ---------- */
 .pj-top, .pj-hud, .pj-hint { transition: opacity .4s var(--pj-ease), visibility 0s linear 0s; }

@@ -451,7 +451,6 @@ export function mountProjects(root) {
   const drag = { on: false, id: -1, x: 0, y: 0, moved: 0, t: 0 };
   const pointer = new Vector2(), raycaster = new Raycaster();
   let hovered = null;
-  const tip = $('.pj-tip');
   function pick(x, y) {
     pointer.set((x / vw) * 2 - 1, -(y / vh) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
@@ -482,7 +481,7 @@ export function mountProjects(root) {
       return;
     }
     if (!browsing() || e.pointerType !== 'mouse') return;
-    setHover(pick(e.clientX, e.clientY), e.clientX, e.clientY);
+    setHover(pick(e.clientX, e.clientY));
   });
   const end = e => {
     if (!drag.on || e.pointerId !== drag.id) return;
@@ -518,14 +517,9 @@ export function mountProjects(root) {
       rows.tx += Math.abs(dx) > Math.abs(dy) ? dx * (rtl ? -1 : 1) : dy;
     }
   }
-  function setHover(it, x = 0, y = 0) {
+  function setHover(it) {
     if (hovered !== it) { if (hovered) hovered.hover = 0; hovered = it; if (it) it.hover = 1; }
     canvas.style.cursor = it ? 'pointer' : drag.on ? 'grabbing' : 'grab';
-    if (it) {
-      tip.textContent = projects[it.p].name[locale];
-      tip.hidden = false;
-      tip.style.transform = `translate(${Math.round(x + (rtl ? -14 : 14))}px, ${Math.round(y + 16)}px)` + (rtl ? ' translateX(-100%)' : '');
-    } else tip.hidden = true;
   }
   addEventListener('keydown', e => {
     if (e.key === 'Escape') { if (endOpen) closeEnd(); else if (view === 'detail') closeDetail(); return; }
@@ -569,7 +563,7 @@ export function mountProjects(root) {
     detail = { p, item: pick2 };
     const pr = projects[p];
     const promise = pr.kind === 'promise';
-    $('.pj-detail__meta').textContent = promise ? `${c.promise} ${String(pr.n).padStart(2, '0')}` : `${c.visual} · ${c.kind1[pr.kind]}`;
+    $('.pj-detail__meta').textContent = promise ? `${c.promise} ${String(pr.n).padStart(2, '0')}` : `${c.kind1[pr.kind]}`;
     $('.pj-detail__stages').hidden = promise;
     panel.classList.toggle('pj-detail--promise', promise);
     $('.pj-detail__name').textContent = pr.name[locale];
