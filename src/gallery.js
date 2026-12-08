@@ -343,7 +343,7 @@ export function mountProjects(root) {
   /** The About us ring: radius and centre (scene units = px at depth 0). */
   function ring() {
     const R = phone ? Math.min(vw * .38, vh * .2) : Math.min(vw * .19, vh * .33);
-    return { R, cx: (phone ? 0 : vw * .2) * (rtl ? -1 : 1), cy: phone ? vh / 2 - vh * .27 : -vh * .02 };
+    return { R, cx: (phone ? 0 : vw * .2) * (rtl ? -1 : 1), cy: phone ? vh / 2 - vh * .29 : -vh * .02 };
   }
   function sizePos(t, k, r, s) {
     const R = phone ? 3 : 2;
