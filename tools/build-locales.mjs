@@ -36,7 +36,6 @@ await writeFile(new URL('llms.txt', dist), [
   '## Services', ...content.en.trades.map(t => `- ${t[0]}`), '',
   '## How a project is built and paid', ...stages.en.map(([h, p], i) => `${i + 1}. ${h}: ${p} ${c.check}, ${c.pay}.`), '',
   '## The work shown', ...projects.map(p => `- ${p.name.en}: ${p.line.en}`), '',
-  `Note: ${c.conceptNote}`, '',
   '## Contact', `- Phone and WhatsApp: ${company.phone}`, `- Email: ${company.email}`, '- Location: Beirut, Lebanon', '',
   '## Languages', ...locales.map(l => `- [${l.toUpperCase()}](${origin}${projectsPath(l)})`), '',
 ].join('\n'));

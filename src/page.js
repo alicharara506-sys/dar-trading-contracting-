@@ -174,8 +174,6 @@ export function renderProjectsPage(locale) {
     <div class="pj-hint" hidden><p class="pj-hint__k" data-hint></p><p>${esc(c.promiseHint)}</p></div>
     <div class="pj-hud" hidden>
       <button type="button" class="pj-dial"><span class="pj-sr">${esc(c.dial)} </span>${mark}<span class="pj-dial__deg" dir="ltr">0°</span></button>
-      <button type="button" class="pj-info" aria-expanded="false" aria-controls="pj-note">i</button>
-      <p class="pj-note" id="pj-note" hidden>${esc(c.conceptNote)}</p>
     </div>
     <p class="pj-tip" aria-hidden="true" hidden></p>
 
@@ -195,7 +193,6 @@ export function renderProjectsPage(locale) {
         <p class="pj-big">${c.endTitle.map(esc).join('<br>')}</p>
         <p>${esc(c.endBody)}</p>
         <div class="pj-actions"><a class="pj-btn pj-wa" href="https://wa.me/96179004108" target="_blank" rel="noopener">${esc(c.start)} ${arrows(locale).out}</a><button type="button" class="pj-btn pj-btn--ghost pj-close2">${esc(c.back)}</button></div>
-        <p class="pj-note2">${esc(c.conceptNote)}</p>
       </section>
       ${renderFooter(locale)}
     </article>
@@ -212,7 +209,6 @@ export function renderProjectsPage(locale) {
 
     <section class="pj-list" aria-labelledby="pj-list-title">
       <h2 id="pj-list-title">${esc(c.listTitle)}</h2>
-      <p class="pj-list__note">${esc(c.conceptNote)}</p>
       ${kinds.map(k => `
       <h3 class="pj-list__kind">${esc(c.kinds[k])}</h3>
       <ol class="pj-grid">${projects.map((p, i) => p.kind === k ? card(p, i) : '').join('')}</ol>`).join('')}

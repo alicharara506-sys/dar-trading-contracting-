@@ -98,6 +98,5 @@ tests/page.test.mjs      checks every project, every language and the links
 
 ## Notes
 
-- The card images are visualisations of the work DAR does, not photos of delivered projects. The page says so.
 - The Arabic copy is a draft and needs a native review.
 - The site respects `prefers-reduced-motion`.

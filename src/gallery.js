@@ -638,11 +638,6 @@ export function mountProjects(root) {
   }
   dial.addEventListener('click', openEnd);
   endEl.querySelector('.pj-keep').addEventListener('click', closeEnd);
-  const info = $('.pj-info'), note = $('.pj-note');
-  info.addEventListener('click', () => {
-    const open = note.hidden;
-    note.hidden = !open; info.setAttribute('aria-expanded', String(open));
-  });
 
   // ---------- intro → enter ----------
   const enterBtn = $('.pj-enter');
