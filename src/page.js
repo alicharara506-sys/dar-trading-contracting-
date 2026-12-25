@@ -1,7 +1,7 @@
 // Server-rendered HTML for /projects/: the full project list as real text (for search engines,
 // AI answer engines, screen readers and visitors without WebGL), plus the empty shells the
 // WebGL gallery fills in the browser.
-import { company, content, locales } from './content.js';
+import { company, content, locales, waLink } from './content.js';
 import { copy, kinds, projects, projectsPath, promises, stages } from './data.js';
 import { contactIcons, stageIcons, svgIcon } from './icons.js';
 
@@ -16,7 +16,7 @@ const mark = '<svg class="pj-mark" viewBox="0 0 64 64" aria-hidden="true"><circl
 const arrows = locale => locale === 'ar' ? { out: '↖', next: '←' } : { out: '↗', next: '→' };
 const colon = locale => locale === 'fr' ? '\u202f: ' : ': ';
 const langLabel = { en: 'Language', fr: 'Langue', ar: 'اللغة' };
-const langNav = (locale, cls = '') => `<nav${cls} aria-label="${langLabel[locale]}">${locales.map(code => `<a href="${projectsPath(code)}" lang="${code}" hreflang="${code}"${code === locale ? ' aria-current="page"' : ''}>${code.toUpperCase()}</a>`).join('')}</nav>`;
+const langNav = (locale, cls = '', label = langLabel[locale]) => `<nav${cls} aria-label="${label}">${locales.map(code => `<a href="${projectsPath(code)}" lang="${code}" hreflang="${code}"${code === locale ? ' aria-current="page"' : ''}>${code.toUpperCase()}</a>`).join('')}</nav>`;
 
 export function renderProjectsHead(locale, siteOrigin = '') {
   const c = copy[locale];
@@ -31,7 +31,7 @@ export function renderProjectsHead(locale, siteOrigin = '') {
     '@id': id,
     name: company.name,
     ...(siteOrigin ? { url: absolute('/'), logo: absolute('/brand/dar-logo.png'), image: absolute('/og-image.jpg') } : {}),
-    slogan: copy.en.endBody,
+    slogan: c.endBody,
     telephone: company.tel.replace('tel:', ''),
     email: company.email,
     address: { '@type': 'PostalAddress', addressLocality: 'Beirut', addressCountry: 'LB' },
@@ -104,7 +104,7 @@ function renderAbout(locale) {
           ${sl.p ? `<p>${esc(sl.p)}</p>` : ''}${sl.list ? `<ul>${sl.list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         </li>`).join('')}
       </ol>
-      <p class="pj-about__n" aria-hidden="true"><span>01</span> / ${String(slides.length).padStart(2, '0')}</p>
+      <p class="pj-about__n" dir="ltr" aria-hidden="true"><span>01</span> / ${String(slides.length).padStart(2, '0')}</p>
     </section>`;
 }
 
@@ -113,7 +113,7 @@ function renderAbout(locale) {
 function renderFooter(locale) {
   const c = copy[locale], f = c.foot;
   const ring = (icon, mod = '') => `<span class="pj-ring${mod}" aria-hidden="true">${icon ? svgIcon(icon) : ''}</span>`;
-  const wa = 'https://wa.me/96179004108?text=' + encodeURIComponent(c.whatsappGeneral);
+  const wa = waLink(c.whatsappGeneral);
   return `<footer class="pj-foot">
       <div class="pj-foot__brand">
         <img src="/brand/dar-primary-black.webp" width="128" height="56" alt="${esc(company.name)}" loading="lazy">
@@ -132,7 +132,7 @@ function renderFooter(locale) {
         </ul></div>
       <div class="pj-foot__base">
         <p>© 2026 ${esc(company.name)}. ${esc(f.rights)}</p>
-        ${langNav(locale)}
+        ${langNav(locale, '', esc(f.languages))}
       </div>
     </footer>`;
 }
@@ -144,7 +144,7 @@ export function renderProjectsPage(locale) {
         <li class="pj-item" id="${p.slug}" data-index="${i}">
           <figure class="pj-item__art"><img class="pj-item__photo" src="${p.image.sm}" srcset="${p.image.sm} 640w, ${p.image.src} 1024w" sizes="(max-width: 760px) 92vw, 300px" width="1024" height="1280" alt="${esc(p.alt[locale])}" loading="lazy" decoding="async"></figure>
           <div class="pj-item__text">
-            <p class="pj-item__meta">${esc(c.kind1[p.kind])}</p>
+            <p class="pj-item__meta">${esc(c.kinds[p.kind])}</p>
             <h3>${esc(p.name[locale])}</h3>
             <p>${esc(p.line[locale])}</p>
           </div>
@@ -154,8 +154,8 @@ export function renderProjectsPage(locale) {
   <main id="main" tabindex="-1" class="pj" data-locale="${locale}">
     <header class="pj-top">
       <a class="pj-logo" href="${projectsPath(locale)}" aria-label="${esc(company.name)}"><img class="pj-logo--dark" alt="" src="/brand/dar-primary-black.webp" width="128" height="56"><img class="pj-logo--light" alt="" src="/brand/dar-secondary-white.webp" width="128" height="56"></a>
-      <div class="pj-views" role="tablist" aria-label="${esc(c.nav)}" hidden>
-        ${Object.entries(c.views).map(([k, label], i) => `<button type="button" role="tab" data-view="${k}" aria-selected="${i === 0}">${esc(label)}</button>`).join('')}
+      <div class="pj-views" role="group" aria-label="${esc(c.nav)}" hidden>
+        ${Object.entries(c.views).map(([k, label], i) => `<button type="button" data-view="${k}" aria-pressed="${i === 0}">${esc(label)}</button>`).join('')}
       </div>
       ${langNav(locale, ' class="pj-lang"')}
     </header>
@@ -168,7 +168,7 @@ export function renderProjectsPage(locale) {
       <p class="pj-intro__by">${esc(company.name)}</p>
     </section>
 
-    <div class="pj-stage" aria-hidden="true"></div>
+    <div class="pj-stage"></div>
     ${renderAbout(locale)}
 
     <div class="pj-hint" hidden><p class="pj-hint__k" data-hint></p><p>${esc(c.promiseHint)}</p></div>
@@ -176,12 +176,12 @@ export function renderProjectsPage(locale) {
       <button type="button" class="pj-dial"><span class="pj-sr">${esc(c.dial)} </span>${mark}<span class="pj-dial__deg" dir="ltr">0°</span></button>
     </div>
 
-    <article class="pj-detail" aria-live="polite" hidden>
+    <div class="pj-detail" role="dialog" aria-modal="true" aria-labelledby="pj-detail-name" hidden>
       <button type="button" class="pj-close">${esc(c.close)}</button>
       <div class="pj-detail__spacer"></div>
       <header class="pj-detail__head">
         <p class="pj-detail__meta"></p>
-        <h2 class="pj-detail__name"></h2>
+        <h2 class="pj-detail__name" id="pj-detail-name"></h2>
         <p class="pj-detail__line"></p>
       </header>
       <section class="pj-detail__stages">
@@ -191,17 +191,17 @@ export function renderProjectsPage(locale) {
       <section class="pj-detail__end">
         <p class="pj-big">${c.endTitle.map(esc).join('<br>')}</p>
         <p>${esc(c.endBody)}</p>
-        <div class="pj-actions"><a class="pj-btn pj-wa" href="https://wa.me/96179004108" target="_blank" rel="noopener">${esc(c.start)} ${arrows(locale).out}</a><button type="button" class="pj-btn pj-btn--ghost pj-close2">${esc(c.back)}</button></div>
+        <div class="pj-actions"><a class="pj-btn pj-wa" href="${waLink()}" target="_blank" rel="noopener">${esc(c.start)} ${arrows(locale).out}</a><button type="button" class="pj-btn pj-btn--ghost pj-close2">${esc(c.back)}</button></div>
       </section>
       ${renderFooter(locale)}
-    </article>
+    </div>
 
     <section class="pj-end" hidden aria-labelledby="pj-end-title">
       <div class="pj-end__main">
         ${mark}
         <h2 id="pj-end-title">${c.endTitle.map(esc).join('<br>')}</h2>
         <p class="pj-end__k">${esc(c.endBody)}</p>
-        <div class="pj-actions"><a class="pj-btn" href="https://wa.me/96179004108?text=${encodeURIComponent(c.whatsappGeneral)}" target="_blank" rel="noopener">${esc(c.start)} ${arrows(locale).out}</a><button type="button" class="pj-btn pj-btn--ghost pj-keep">${esc(c.keep)}</button></div>
+        <div class="pj-actions"><a class="pj-btn" href="${waLink(c.whatsappGeneral)}" target="_blank" rel="noopener">${esc(c.start)} ${arrows(locale).out}</a><button type="button" class="pj-btn pj-btn--ghost pj-keep">${esc(c.keep)}</button></div>
       </div>
       ${renderFooter(locale)}
     </section>
@@ -215,7 +215,7 @@ export function renderProjectsPage(locale) {
       <ol class="pj-promises">${promises.map(pr => `<li id="${pr.slug}"><h4>${esc(pr.title[locale])}</h4><p>${esc(pr.body[locale])}</p></li>`).join('')}</ol>
       <h3 class="pj-list__kind">${esc(c.stagesTitle)}</h3>
       <ol class="pj-steps">${st.map(([h, p]) => `<li><strong>${esc(h)}</strong> ${esc(p)} ${esc(c.check)} ${arrows(locale).next} ${esc(c.pay)}.</li>`).join('')}</ol>
-      <p><a class="pj-btn" href="https://wa.me/96179004108?text=${encodeURIComponent(c.whatsappGeneral)}" target="_blank" rel="noopener">${esc(c.start)} ${arrows(locale).out}</a></p>
+      <p><a class="pj-btn" href="${waLink(c.whatsappGeneral)}" target="_blank" rel="noopener">${esc(c.start)} ${arrows(locale).out}</a></p>
       ${renderFooter(locale)}
     </section>
   </main>`;

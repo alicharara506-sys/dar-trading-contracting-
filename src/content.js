@@ -5,8 +5,12 @@ export const company = {
   "name": "DAR Trading & Contracting",
   "phone": "+961 79 004 108",
   "tel": "tel:+96179004108",
-  "email": "darcontracting2026@gmail.com"
+  "email": "darcontracting2026@gmail.com",
+  // Digits only, no "+": the WhatsApp destination for every wa.me link (page footer, detail, closing screen, list).
+  "whatsapp": "96179004108"
 };
+/** A wa.me link; `text` is the (already localized) message, URL-encoded. */
+export const waLink = text => `https://wa.me/${company.whatsapp}` + (text ? `?text=${encodeURIComponent(text)}` : '');
 export const content = {
   "en": {
     "story": [

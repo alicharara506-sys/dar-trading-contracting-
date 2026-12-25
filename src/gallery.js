@@ -12,6 +12,7 @@ import {
   ShaderMaterial, Vector2, WebGLRenderer,
 } from 'three';
 import { copy, kinds, projects as projectList, promises } from './data.js';
+import { waLink } from './content.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -112,6 +113,16 @@ function promiseCanvas(text, n, label, rtl) {
   return canvas;
 }
 
+/** A plain paper card used when a photo fails to load, so the grid keeps its shape. */
+function placeholderCanvas() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640; canvas.height = 800;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#e6e2da'; g.fillRect(0, 0, 640, 800);
+  g.strokeStyle = '#d9d5cd'; g.lineWidth = 4; g.strokeRect(24, 24, 592, 752);
+  return canvas;
+}
+
 /** A photo card: the image cropped to the card (4:5). */
 function photoCanvas(url) {
   return new Promise(resolve => {
@@ -136,7 +147,8 @@ export function mountProjects(root) {
   const locale = /** @type {'en'|'fr'|'ar'} */ (root.dataset.locale || 'en');
   const c = copy[locale];
   const rtl = locale === 'ar';
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', e => { calm = e.matches; });
   const debug = new URLSearchParams(location.search).has('debug');
   const report = (why) => {
     if (!debug) return;
@@ -153,13 +165,25 @@ export function mountProjects(root) {
     renderer = new WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   } catch (error) {
     report('WebGL failed: ' + (error && error.message));
-    return; // no WebGL: the static list stays
+    return false; // no WebGL: the static list stays
   }
   report('gallery running' + (calm ? ' (calm motion)' : ''));
   // test hook (only with ?debug): positions of the visible cards, for smoothness checks
-  if (debug) /** @type {any} */ (window).__pjCards = () => items.filter(it => it.mesh.visible && it.cur.a > .5).map(it => ({ id: it.p + ':' + it.copy, x: it.cur.x, y: it.cur.y }));
+  if (debug) /** @type {any} */ (window).__pjCards = () => items.filter(it => it.mesh.visible && it.cur.a > .5).map(it => ({ id: it.p + ':' + it.copy, x: +it.cur.x.toFixed(2), y: +it.cur.y.toFixed(2) }));
+  const canvas = renderer.domElement;
+  // WebGL context lost (GPU reset, phone switching apps, too many contexts): hold the frame, then rebuild.
+  // three.js re-creates its textures on restore; the ShaderMaterial flags are applied again because they live on the material.
+  const styleMaterial = material => { material.transparent = true; material.depthWrite = false; material.depthTest = false; material.needsUpdate = true; };
+  canvas.addEventListener('webglcontextlost', e => e.preventDefault());
+  canvas.addEventListener('webglcontextrestored', () => { for (const it of [...items, ...labels]) styleMaterial(it.mesh.material); });
   const coarse = matchMedia('(pointer: coarse)').matches;
   html.classList.add('pj-gl');
+  // the clipped static list stays readable by screen readers (projects, stages, contact) but must not take
+  // keyboard focus while the gallery runs: no `inert` (it would hide the list from assistive technology too)
+  for (const el of root.querySelectorAll('.pj-list a[href], .pj-list button, .pj-list [tabindex]')) el.tabIndex = -1;
+  // (main.js already removed the clipped list's image sources before fetching this chunk; remove again in case
+  //  the module is mounted some other way)
+  for (const img of root.querySelectorAll('.pj-list img')) { img.removeAttribute('srcset'); img.removeAttribute('src'); }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); // phones are ~2.6x: 2x keeps photos sharp without overloading the GPU
   stage.append(renderer.domElement);
 
@@ -242,22 +266,76 @@ export function mountProjects(root) {
   let seqX = [], seqL = 1;
 
   // ---------- textures: photos and promise cards ----------
+  const texByP = new Map(); // the 640×800 texture each card uses, restored when a detail closes
   const fonts = document.fonts ? document.fonts.ready : Promise.resolve();
-  const ready = Promise.all(projects.map(e => {
-    if (e.kind === 'promise') return fonts.then(() => promiseCanvas(e.name[locale], e.n, c.promise, rtl));
-    return photoCanvas(e.image.src); // full size everywhere: an opened card needs ~1100 px on phones
-  })).then(canvases => {
-    canvases.forEach((canvas, p) => {
-      if (!canvas) return;
-      const tex = new CanvasTexture(canvas);
-      // mipmaps: smooth, sharp downscaling in the small grid cards (WebGL2 handles any size)
+  /** A plain paper card: loaded once, never disposed, used for every photo that fails to load. */
+  let placeholderTex = null;
+  function placeholder() {
+    if (!placeholderTex) {
+      placeholderTex = new CanvasTexture(placeholderCanvas());
+      placeholderTex.minFilter = LinearFilter;
+    }
+    return placeholderTex;
+  }
+  // The font a canvas label needs must be loaded before drawing, or the text is drawn in the fallback face.
+  const fontLoaded = async (spec, sample) => {
+    if (!document.fonts || !document.fonts.load) return;
+    try {
+      await document.fonts.load(spec, sample);
+      if (document.fonts.ready) await document.fonts.ready;
+    } catch { /* keep the fallback face */ }
+  };
+  const place = (p, tex) => {
+    texByP.set(p, tex);
+    for (const it of items) if (it.p === p) { it.mesh.material.uniforms.uMap.value = tex; it.texReady = true; }
+  };
+  const photoTexture = canvas => {
+    const tex = new CanvasTexture(canvas);
+    // mipmaps: smooth, sharp downscaling in the small grid cards (WebGL2 handles any size)
+    tex.generateMipmaps = true;
+    tex.minFilter = LinearMipmapLinearFilter;
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return tex;
+  };
+  const ready = Promise.all(projects.map((e, p) => {
+    if (e.kind === 'promise') return fontLoaded(rtl ? '900 92px "Cairo Variable"' : '900 92px "Arial Black", "Inter Variable"', e.name[locale]).then(() => {
+      const tex = new CanvasTexture(promiseCanvas(e.name[locale], e.n, c.promise, rtl));
       tex.generateMipmaps = true;
       tex.minFilter = LinearMipmapLinearFilter;
       tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      for (const it of items) if (it.p === p) { it.mesh.material.uniforms.uMap.value = tex; }
+      place(p, tex);
     });
-    for (const it of items) it.texReady = true;
-  });
+    return photoCanvas(e.image.sm).then(canvas => place(p, canvas ? photoTexture(canvas) : placeholder())); // 640×800: sharp in the grid and in the detail card; the full card loads from it when opened
+  }));
+
+  /** When a card is opened, load its full-size image for the one card on show. Other copies keep the
+   *  640×800 texture; the full-size one is freed when the detail closes or moves to another card.
+   *  Cancelled if the visitor closes before the image arrives, so a slow load never replaces what is open. */
+  let detailLoad = null, detailTex = null, detailP = -1;
+  function dropDetailTexture() {
+    if (detailTex) { detailTex.dispose(); detailTex = null; }
+    if (detailP >= 0) {
+      const tex = texByP.get(detailP);
+      if (tex) for (const it of items) if (it.p === detailP) it.mesh.material.uniforms.uMap.value = tex;
+    }
+    detailP = -1;
+  }
+  function loadDetailImage(p) {
+    if (detailLoad) { detailLoad.stale = true; detailLoad = null; }
+    if (detailTex) dropDetailTexture();
+    const e = projects[p];
+    if (!e || e.kind === 'promise' || e.image.src === e.image.sm) return;
+    const job = { stale: false, p }; detailLoad = job;
+    photoCanvas(e.image.src).then(canvas => {
+      if (job.stale || !detail || detail.p !== p) return;
+      detailLoad = null;
+      if (!canvas) return;
+      const tex = photoTexture(canvas);
+      dropDetailTexture();
+      for (const it of items) if (it.p === p) it.mesh.material.uniforms.uMap.value = tex;
+      detailTex = tex; detailP = p;
+    });
+  }
 
   // ---------- layout ----------
   function resize() {
@@ -287,10 +365,11 @@ export function mountProjects(root) {
     const t = { x: 0, y: 0, z: 0, rz: it.rz, ry: 0, s: cardW, a: 1 };
     const cloud = () => {
       const R = Math.max(vw, vh) * .62 * it.cloud.rad;
-      const ang = it.cloud.ang + time * .05 * it.cloud.spin;
+      const t2 = calm ? 0 : time;
+      const ang = it.cloud.ang + t2 * .05 * it.cloud.spin;
       t.x = Math.cos(ang) * R * (vw / Math.max(vw, vh) + .3);
       t.y = Math.sin(ang) * R;
-      t.z = it.cloud.z; t.rz = it.cloud.rz + time * .04 * it.cloud.spin;
+      t.z = it.cloud.z; t.rz = it.cloud.rz + t2 * .04 * it.cloud.spin;
     };
     if (v === 'detail') {
       if (detail && it === detail.item) {
@@ -334,8 +413,8 @@ export function mountProjects(root) {
     }
     if (v === 'size') {
       const R = phone ? 3 : 2;
-      if (it.copy >= R) { cloud(); t.s = cardW * .25; t.a = 0; return t; }
-      const k = seq.findIndex(e => e.p === it.p);
+      const k = seq.findIndex(e => e.p === it.p); // promise cards are not part of a stage row
+      if (it.copy >= R || k < 0) { cloud(); t.s = cardW * .25; t.a = 0; return t; }
       return sizePos(t, k, it.copy, cardW * (phone ? .58 : .78) * (1 + it.hover * .05));
     }
     return t;
@@ -349,9 +428,8 @@ export function mountProjects(root) {
     const R = phone ? 3 : 2;
     const dir = r % 2 ? -1 : 1;
     const off = r * seqL / R + rows.x * dir;
-    let x = mod(seqX[k] + off + seqL / 2, seqL) - seqL / 2 - seqL * 0;
-    x -= seqL * 0; // centred loop
-    t.x = (x) * (rtl ? -1 : 1);
+    const x = mod(seqX[k] + off + seqL / 2, seqL) - seqL / 2;
+    t.x = x * (rtl ? -1 : 1);
     const gapY = phone ? cardH * .74 : cardH * 1.12;
     t.y = ((R - 1) / 2 - r) * gapY - (phone ? vh * .02 : 0);
     t.s = s; t.rz = 0; t.ry = 0; t.a = 1; t.z = 0;
@@ -368,10 +446,10 @@ export function mountProjects(root) {
     for (const it of [...items, ...labels]) {
       it.from = { ...it.cur };
       it.t0 = now; it.direct = direct || calm;
-      it.dur = direct || calm ? .95 : 1.55;
+      it.dur = direct || calm ? 0 : 1.55;
     }
     root.dataset.view = next === 'detail' ? prevView : next;
-    root.querySelectorAll('.pj-views button').forEach(b => b.setAttribute('aria-selected', String(/** @type {HTMLElement} */(b).dataset.view === root.dataset.view)));
+    root.querySelectorAll('.pj-views button').forEach(b => b.setAttribute('aria-pressed', String(/** @type {HTMLElement} */(b).dataset.view === root.dataset.view)));
     hint();
   }
 
@@ -458,8 +536,78 @@ export function mountProjects(root) {
     const hits = raycaster.intersectObjects(pool.map(it => it.mesh), false);
     return hits.length ? pool.find(it => it.mesh === hits[0].object) : null;
   }
-  const canvas = renderer.domElement;
   const browsing = () => entered && ['visuals', 'about', 'size'].includes(view) && !endOpen;
+  let kbItem = null; // the card the keyboard cursor points at (visuals view)
+  // Screen-reader announcement of the card the keyboard cursor lands on (the canvas label changes silently).
+  const live = document.createElement('p');
+  live.className = 'pj-sr'; live.setAttribute('aria-live', 'polite');
+  root.append(live);
+  /** Where a grid card sits right now for a given scroll (defaults to the drawn scroll). */
+  function gridPos(it, gx = grid.x, gy = grid.y) {
+    const W = COLS * cellW, H = rowsCount * cellH;
+    return {
+      x: mod(it.col * cellW + gx + W / 2, W) - W / 2,
+      y: mod(-it.row * cellH + gy + (it.col % 2 ? cellH * .32 : 0) + H / 2, H) - H / 2,
+    };
+  }
+  /** The card the keyboard cursor points at (still on screen), or null. */
+  function kbCard() {
+    if (view !== 'visuals' || !kbItem) return null;
+    const p = gridPos(kbItem, grid.tx, grid.ty);
+    return Math.abs(p.x) < vw / 2 && Math.abs(p.y) < vh / 2 ? kbItem : null;
+  }
+  /** Put the keyboard cursor on the card nearest the middle of the screen. */
+  function kbReset() {
+    let best = null, bd = Infinity;
+    for (const it of items) {
+      const p = gridPos(it, grid.tx, grid.ty);
+      if (Math.abs(p.x) > vw / 2 || Math.abs(p.y) > vh / 2) continue;
+      const d = Math.hypot(p.x, p.y);
+      if (d < bd) { bd = d; best = it; }
+    }
+    kbItem = best;
+    updateKbLabel();
+  }
+  const KB_DIRS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+  /** Move the keyboard cursor to the nearest card in the arrow's direction and bring it to the centre. */
+  function kbMove(key) {
+    if (!kbCard()) kbReset();
+    if (!kbCard()) return;
+    const here = gridPos(kbItem, grid.tx, grid.ty), [dx, dy] = KB_DIRS[key];
+    let best = null, bs = Infinity;
+    for (const it of items) {
+      if (it === kbItem) continue;
+      const p = gridPos(it, grid.tx, grid.ty);
+      const rx = p.x - here.x, ry = p.y - here.y;
+      if (Math.abs(rx) > vw || Math.abs(ry) > vh) continue; // wrapped around to the other edge
+      const along = rx * dx + ry * dy, perp = Math.abs(ry * dx - rx * dy);
+      if (along < Math.min(cellW, cellH) * .35) continue;
+      const s = along + perp * 2.2;
+      if (s < bs) { bs = s; best = it; }
+    }
+    if (!best) return;
+    kbItem = best;
+    const p = gridPos(best, grid.tx, grid.ty);
+    grid.tx -= p.x; grid.ty -= p.y; // the chosen card glides to the middle of the screen
+    updateKbLabel();
+  }
+  function updateKbLabel() {
+    const it = kbCard();
+    let label = c.gallery;
+    if (it) {
+      const pr = it.label != null ? null : projects[it.p];
+      if (pr) label = `${c.gallery} ${pr.name[locale]}. ${pr.line[locale]}`;
+      else if (it.label != null) label = `${c.gallery} ${String(it.label + 1).padStart(2, '0')} ${c.kinds[kinds[it.label]]}`;
+    }
+    canvas.setAttribute('aria-label', label);
+    if (live.textContent !== label) live.textContent = label;
+  }
+  canvas.tabIndex = 0;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', c.gallery);
+  canvas.addEventListener('pointerdown', () => { kbItem = null; });
+  canvas.addEventListener('focus', () => { if (view === 'visuals') kbReset(); else updateKbLabel(); });
+  canvas.addEventListener('blur', () => updateKbLabel());
   canvas.addEventListener('pointerdown', e => {
     if (!browsing()) return;
     drag.on = true; drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; drag.moved = 0; drag.t = performance.now();
@@ -521,11 +669,34 @@ export function mountProjects(root) {
     if (hovered !== it) { if (hovered) hovered.hover = 0; hovered = it; if (it) it.hover = 1; }
     canvas.style.cursor = it ? 'pointer' : drag.on ? 'grabbing' : 'grab';
   }
+  /** Keep Tab / Shift+Tab inside an open overlay (the detail panel or the closing screen). */
+  function trapTab(e, box) {
+    const f = [...box.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(el => el.getClientRects().length);
+    if (!f.length) return;
+    const i = f.indexOf(/** @type {HTMLElement} */ (e.target));
+    e.preventDefault();
+    (e.shiftKey ? f[(i <= 0 ? f.length : i) - 1] : f[(i + 1) % f.length]).focus();
+  }
   addEventListener('keydown', e => {
     if (e.key === 'Escape') { if (endOpen) closeEnd(); else if (view === 'detail') closeDetail(); return; }
+    if (e.key === 'Tab') {
+      if (view === 'detail' && !panel.hidden) return trapTab(e, panel);
+      if (endOpen && !endEl.hidden) return trapTab(e, endEl);
+    }
     if (!browsing() || (e.target instanceof HTMLElement && e.target.closest('input, textarea'))) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts alone
     const k = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key];
-    if (k) { e.preventDefault(); move(k[0], k[1], false); }
+    if (k) {
+      e.preventDefault();
+      // the canvas has focus: arrows move a cursor from card to card and bring it to the centre
+      if (view === 'visuals' && e.target === canvas) kbMove(e.key);
+      else move(k[0], k[1], false);
+      return;
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target === canvas && view === 'visuals') {
+      const it = kbCard();
+      if (it && it.p != null) { e.preventDefault(); openDetail(it.p, it); }
+    }
   });
 
   // ---------- views buttons ----------
@@ -556,19 +727,27 @@ export function mountProjects(root) {
     const s = phone ? Math.min(vw * .8, vh * .42 / 1.25) : Math.min(vw * .34, vh * .56 / 1.25, 460);
     spacer.style.height = Math.round(vh * (phone ? .36 : .44) + s * .625 + 28) + 'px';
   }
-  let pushed = false;
+  let pushed = false, panelTimer = null, focusTimer = null, detailReturn = null;
+  const listEl = $('.pj-list');
+  const hideList = () => listEl.setAttribute('inert', '');
   function openDetail(p, item = null) {
     if (view === 'detail') return;
+    clearTimeout(panelTimer); clearTimeout(focusTimer); // a close that is still fading must not hide this panel
+    panelTimer = focusTimer = null;
+    const active = document.activeElement;
+    if (active && active !== document.body && !panel.contains(active)) detailReturn = active; // where focus goes when this detail closes
+    hideList(); // a modal dialog makes the page behind it inert, so Tab stays in the dialog
     const pick2 = item || items.find(it => it.p === p && it.copy === 0);
     detail = { p, item: pick2 };
+    loadDetailImage(p);
     const pr = projects[p];
     const promise = pr.kind === 'promise';
-    $('.pj-detail__meta').textContent = promise ? `${c.promise} ${String(pr.n).padStart(2, '0')}` : `${c.kind1[pr.kind]}`;
+    $('.pj-detail__meta').textContent = promise ? `${c.promise} ${String(pr.n).padStart(2, '0')}` : `${c.kinds[pr.kind]}`;
     $('.pj-detail__stages').hidden = promise;
     panel.classList.toggle('pj-detail--promise', promise);
     $('.pj-detail__name').textContent = pr.name[locale];
     $('.pj-detail__line').textContent = pr.line[locale];
-    /** @type {HTMLAnchorElement} */ ($('.pj-wa')).href = 'https://wa.me/96179004108?text=' + encodeURIComponent(promise ? c.whatsappGeneral : c.whatsapp.replace('{name}', pr.name[locale]));
+    /** @type {HTMLAnchorElement} */ ($('.pj-wa')).href = waLink(promise ? c.whatsappGeneral : c.whatsapp.replace('{name}', pr.name[locale]));
     placeSpacer();
     detailScroll = 0; panel.scrollTop = 0;
     setView('detail', { direct: true });
@@ -580,18 +759,26 @@ export function mountProjects(root) {
     pushed = location.hash !== '#' + pr.slug;
     if (pushed) history.pushState({ pj: pr.slug }, '', '#' + pr.slug);
     addDegrees(24);
-    setTimeout(() => /** @type {HTMLElement} */ (panel.querySelector('.pj-close')).focus({ preventScroll: true }), 400);
+    focusTimer = setTimeout(() => { focusTimer = null; if (view === 'detail') /** @type {HTMLElement} */ (panel.querySelector('.pj-close')).focus({ preventScroll: true }); }, 400);
   }
   function closeDetail(fromHistory = false) {
     if (view !== 'detail') return;
+    if (detailLoad) { detailLoad.stale = true; detailLoad = null; }
+    dropDetailTexture();
+    clearTimeout(focusTimer); focusTimer = null;
     panel.classList.remove('on');
     html.classList.remove('pj-detailing');
+    listEl.removeAttribute('inert');
     detailScroll = 0;
-    setTimeout(() => { panel.hidden = true; panel.scrollTop = 0; }, 350);
+    panelTimer = setTimeout(() => { panelTimer = null; if (view !== 'detail') { panel.hidden = true; panel.scrollTop = 0; } }, 350);
     setView(prevView, { direct: true });
     showAbout(prevView === 'about');
     const slug = detail && projects[detail.p].slug;
     detail = null;
+    // focus returns to whatever opened the detail (the gallery canvas, the dial), or to the dial when that element is gone
+    const back = detailReturn; detailReturn = null;
+    if (back && back.isConnected && back.getClientRects().length) /** @type {HTMLElement} */ (back).focus({ preventScroll: true });
+    else dial.focus({ preventScroll: true });
     if (!fromHistory && slug && location.hash === '#' + slug) {
       // opened from a shared link: drop the hash instead of leaving the site
       if (pushed) history.back(); else history.replaceState(null, '', location.pathname + location.search);
@@ -617,17 +804,24 @@ export function mountProjects(root) {
     if (degrees >= 180 && !endShown && view !== 'detail') openEnd();
   }
   const endEl = $('.pj-end');
+  let endTimer = null, endFocusTimer = null;
   function openEnd() {
+    clearTimeout(endTimer); endTimer = null; // a close that is still fading must not hide the screen just opened
     endShown = true; endOpen = true;
+    hideList();
     endEl.hidden = false;
     requestAnimationFrame(() => endEl.classList.add('on'));
     setHover(null);
-    setTimeout(() => /** @type {HTMLElement} */ (endEl.querySelector('.pj-btn')).focus({ preventScroll: true }), 600);
+    clearTimeout(endFocusTimer);
+    endFocusTimer = setTimeout(() => { if (endOpen) /** @type {HTMLElement} */ (endEl.querySelector('.pj-btn')).focus({ preventScroll: true }); }, 600);
   }
   function closeEnd() {
     endOpen = false;
+    listEl.removeAttribute('inert');
+    clearTimeout(endFocusTimer); endFocusTimer = null;
+    clearTimeout(endTimer);
     endEl.classList.remove('on');
-    setTimeout(() => (endEl.hidden = true), 500);
+    endTimer = setTimeout(() => { endTimer = null; if (!endOpen) endEl.hidden = true; }, 500);
     dial.focus({ preventScroll: true });
   }
   dial.addEventListener('click', openEnd);
@@ -641,14 +835,18 @@ export function mountProjects(root) {
     html.classList.add('pj-in');
     for (const sel of ['.pj-views', '.pj-hint', '.pj-hud']) $(sel).hidden = false;
     setView('visuals');
+    // the Enter button hides itself: a keyboard visitor carries on in the gallery straight away
+    if (enterBtn.matches(':focus-visible')) requestAnimationFrame(() => canvas.focus({ preventScroll: true }));
     const p = projects.findIndex(pr => '#' + pr.slug === location.hash);
     if (p >= 0) setTimeout(() => openDetail(p), 1500);
   }
   enterBtn.addEventListener('click', enter);
-  ready.then(() => {
-    enterBtn.hidden = false;
+  // the intro copy and Enter appear as soon as the fonts are ready (each card photo fades in as it arrives),
+  // so a slow connection never leaves the visitor waiting on an invisible intro before they can enter
+  fonts.then(() => {
     html.classList.add('pj-ready');
-    if (projects.some(pr => '#' + pr.slug === location.hash)) enter();
+    enterBtn.hidden = false;
+    if (projects.some(pr => '#' + pr.slug === location.hash)) ready.then(enter);
   });
 
   // ---------- loop ----------
@@ -663,18 +861,19 @@ export function mountProjects(root) {
       // glide: the drawn scroll covers a steady share of the distance to its target each frame
       const g = 1 - Math.pow(1 - GLIDE, dt * 60), per = 1 / Math.max(dt * 60, .001);
       const px = grid.x, py = grid.y, pr = rows.x, ps = list.s;
-      grid.x = mix(grid.x, grid.tx, g); grid.y = mix(grid.y, grid.ty, g);
-      rows.x = mix(rows.x, rows.tx, g);
+      if (calm) { grid.x = grid.tx; grid.y = grid.ty; rows.x = rows.tx; } // reduced motion: no glide
+      else { grid.x = mix(grid.x, grid.tx, g); grid.y = mix(grid.y, grid.ty, g); rows.x = mix(rows.x, rows.tx, g); }
       if (list.target != null) list.t = list.target; // a name or card was chosen
       else if (!drag.on && performance.now() - lastInput > 160) list.t = clamp(Math.round(list.t), 0, slideCount - 1); // rest on a slide
-      list.s = mix(list.s, list.t, g);
+      list.s = calm ? list.t : mix(list.s, list.t, g);
       if (list.target != null && Math.abs(list.s - list.target) < .002) list.target = null;
       // speed per 60 fps frame, smoothed, for the bend and tilt
       grid.vx = mix(grid.vx, (grid.x - px) * per, .25); grid.vy = mix(grid.vy, (grid.y - py) * per, .25);
       rows.v = mix(rows.v, (rows.x - pr) * per, .25); list.v = mix(list.v, (list.s - ps) * per, .25);
       placeAbout();
       // background: black intro, then DAR beige
-      bg.lerp(entered ? BEIGE : BLACK, 1 - Math.pow(1 - .06, dt * 60));
+      if (calm) bg.copy(entered ? BEIGE : BLACK);
+      else bg.lerp(entered ? BEIGE : BLACK, 1 - Math.pow(1 - .06, dt * 60));
       // speed bends the cards
       const vx = view === 'visuals' ? grid.vx : view === 'size' ? rows.v : 0;
       const vy = view === 'visuals' ? grid.vy : 0;
@@ -689,11 +888,13 @@ export function mountProjects(root) {
         it.mesh.rotation.x = mix(it.mesh.rotation.x, view === 'detail' || calm ? 0 : clamp(-vy * .004, -.35, .35), .12);
       }
       for (const it of labels) step(it, dt);
-      if (entered && !endOpen) addDegrees(dt * (180 / 110));
+      // the dial turns with the visitor's exploration; with reduced motion it only moves on explicit actions, never on a timer
+      if (entered && !endOpen && !calm) addDegrees(dt * (180 / 110));
       drawDial();
       renderer.render(scene, camera);
     }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+  return true;
 }

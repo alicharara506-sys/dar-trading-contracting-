@@ -1,6 +1,24 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Page not found | DAR Trading &amp; Contracting</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#111;color:#fff;font:16px/1.5 Arial,sans-serif;text-align:center}a{color:#fff;text-decoration-color:#d94f1e;text-underline-offset:4px}svg{width:52px;height:104px;margin:0 auto 24px;display:block}</style></head>
-<body><main><svg viewBox="0 0 51 130" aria-hidden="true"><circle cx="16" cy="22" r="14" fill="none" stroke="#d94f1e" stroke-width="4"/><rect x="44" width="7" height="130" fill="#d94f1e"/></svg><h1>Page not found</h1><p><a href="/">Back to DAR projects</a></p></main></body>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#111;color:#fff;font:16px/1.5 Arial,sans-serif;text-align:center}a{color:#fff;text-decoration-color:#d94f1e;text-underline-offset:4px}svg{width:52px;height:104px;margin:0 auto 24px;display:block}main{max-width:34rem;padding:24px}h1{font-size:1.4rem;font-weight:700;margin:0 0 4px}p{margin:0 0 4px}.langs{display:flex;gap:8px;justify-content:center;margin:26px 0 0}.langs a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;font-size:14px;font-weight:700;letter-spacing:.06em;text-decoration:none;border:1px solid #555}.langs a:hover,.langs a:focus-visible{border-color:#d94f1e}body[dir="rtl"]{font-family:"Cairo","Noto Sans Arabic",Tahoma,Arial,sans-serif}#t-fr,#t-ar{display:none}body[lang="fr"] #t-en,body[lang="fr"] #t-ar{display:none}body[lang="fr"] #t-fr{display:block}body[lang="ar"] #t-en,body[lang="ar"] #t-fr{display:none}body[lang="ar"] #t-ar{display:block}</style></head>
+<body>
+<main>
+<svg viewBox="0 0 51 130" aria-hidden="true"><circle cx="16" cy="22" r="14" fill="none" stroke="#d94f1e" stroke-width="4"/><rect x="44" width="7" height="130" fill="#d94f1e"/></svg>
+<div id="t-en"><h1>Page not found</h1><p>This page does not exist. <a href="/">Back to DAR projects</a></p></div>
+<div id="t-fr" lang="fr"><h1>Page introuvable</h1><p>Cette page n’existe pas. <a href="/fr/">Retour aux projets DAR</a></p></div>
+<div id="t-ar" lang="ar"><h1>الصفحة غير موجودة</h1><p>هذه الصفحة غير متوفرة. <a href="/ar/">العودة إلى مشاريع دار</a></p></div>
+<nav class="langs" aria-label="Language">
+<a href="/" lang="en">EN</a><a href="/fr/" lang="fr">FR</a><a href="/ar/" lang="ar">AR</a>
+</nav>
+</main>
+<script>
+// Pick the message from the URL path (/fr/..., /ar/..., anything else: English). Static hosting only; no query is needed.
+(function () {
+  var b = document.body, path = location.pathname;
+  if (/^\/fr(\/|$)/.test(path)) { b.lang = 'fr'; document.documentElement.lang = 'fr'; document.title = 'Page introuvable | DAR Trading & Contracting'; }
+  else if (/^\/ar(\/|$)/.test(path)) { b.lang = 'ar'; b.dir = 'rtl'; document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; document.title = 'الصفحة غير موجودة | دار للتجارة والمقاولات'; }
+})();
+</script>
+</body>
 </html>
